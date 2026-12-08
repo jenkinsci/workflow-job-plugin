@@ -122,9 +122,16 @@ public class DisableConcurrentBuildsJobProperty extends OptionalJobProperty<Work
      */
     @Restricted(Beta.class)
     public static void awaitAborted(BooleanSupplier running, TaskListener listener, String previousBuildDisplayName) {
-        var waitLimit = WorkflowRun.termGracePeriod()
-                .plus(WorkflowRun.killGracePeriod())
-                .plus(Duration.ofSeconds(10));
+        awaitAborted(
+                running,
+                listener,
+                previousBuildDisplayName,
+                WorkflowRun.termGracePeriod().plus(WorkflowRun.killGracePeriod()));
+    }
+
+    private static void awaitAborted(
+            BooleanSupplier running, TaskListener listener, String previousBuildDisplayName, Duration gracePeriod) {
+        var waitLimit = gracePeriod.plusSeconds(10);
         var deadline = Instant.now().plus(waitLimit);
         var notifyAt = Instant.now().plusSeconds(10);
         var notified = false;
@@ -161,7 +168,11 @@ public class DisableConcurrentBuildsJobProperty extends OptionalJobProperty<Work
                     var e = prev.getExecutor();
                     if (e != null) {
                         e.interrupt(Result.NOT_BUILT, new DisableConcurrentBuildsJobProperty.CancelledCause(r));
-                        awaitAborted(prev::isLogUpdated, listener, prev.getDisplayName());
+                        awaitAborted(
+                                prev::isLogUpdated,
+                                listener,
+                                prev.getDisplayName(),
+                                prev.getTermGracePeriod().plus(prev.getKillGracePeriod()));
                     }
                 }
                 // Not bothering to look for other older builds in progress, since once we turn this on,
