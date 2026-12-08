@@ -117,6 +117,7 @@ import org.jenkinsci.plugins.workflow.graph.FlowEndNode;
 import org.jenkinsci.plugins.workflow.graph.FlowNode;
 import org.jenkinsci.plugins.workflow.graphanalysis.DepthFirstScanner;
 import org.jenkinsci.plugins.workflow.job.console.NewNodeConsoleNote;
+import org.jenkinsci.plugins.workflow.job.properties.TerminationGracePeriodJobProperty;
 import org.jenkinsci.plugins.workflow.log.LogStorage;
 import org.jenkinsci.plugins.workflow.log.TaskListenerDecorator;
 import org.jenkinsci.plugins.workflow.steps.FlowInterruptedException;
@@ -423,7 +424,9 @@ public final class WorkflowRun extends Run<WorkflowJob, WorkflowRun>
                     saveWithoutFailing(true);
                     Timer.get()
                             .schedule(
-                                    WorkflowRun.this::doTerm, termGracePeriod().toMillis(), TimeUnit.MILLISECONDS);
+                                    WorkflowRun.this::doTerm,
+                                    getTermGracePeriod().toMillis(),
+                                    TimeUnit.MILLISECONDS);
                 });
             }
 
@@ -450,6 +453,20 @@ public final class WorkflowRun extends Run<WorkflowJob, WorkflowRun>
     public static Duration killGracePeriod() {
         return SystemProperties.getDuration(
                 WorkflowRun.class.getName() + ".killGracePeriod", Duration.ofSeconds(Main.isUnitTest ? 3 : 15));
+    }
+
+    @Restricted(NoExternalUse.class)
+    public Duration getTermGracePeriod() {
+        var property = getParent().getProperty(TerminationGracePeriodJobProperty.class);
+        var seconds = property != null ? property.getTermSeconds() : null;
+        return seconds != null ? Duration.ofSeconds(seconds) : termGracePeriod();
+    }
+
+    @Restricted(NoExternalUse.class)
+    public Duration getKillGracePeriod() {
+        var property = getParent().getProperty(TerminationGracePeriodJobProperty.class);
+        var seconds = property != null ? property.getKillSeconds() : null;
+        return seconds != null ? Duration.ofSeconds(seconds) : killGracePeriod();
     }
 
     /** Sends {@link StepContext#onFailure} to all running (leaf) steps. */
@@ -504,7 +521,7 @@ public final class WorkflowRun extends Run<WorkflowJob, WorkflowRun>
                     @Override
                     public void onFailure(@NonNull Throwable t) {}
                 });
-        Timer.get().schedule(WorkflowRun.this::doKill, killGracePeriod().toMillis(), TimeUnit.MILLISECONDS);
+        Timer.get().schedule(WorkflowRun.this::doKill, getKillGracePeriod().toMillis(), TimeUnit.MILLISECONDS);
     }
 
     /** Immediately kills the build. */
@@ -628,7 +645,7 @@ public final class WorkflowRun extends Run<WorkflowJob, WorkflowRun>
                                     Timer.get()
                                             .schedule(
                                                     this::doTerm,
-                                                    termGracePeriod().toMillis(),
+                                                    getTermGracePeriod().toMillis(),
                                                     TimeUnit.MILLISECONDS);
                                 }
                             }
