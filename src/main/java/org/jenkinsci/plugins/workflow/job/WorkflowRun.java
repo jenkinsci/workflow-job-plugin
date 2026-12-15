@@ -87,6 +87,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import jenkins.model.CauseOfInterruption;
@@ -769,7 +770,7 @@ public final class WorkflowRun extends Run<WorkflowJob, WorkflowRun>
                             blockableExecution.setResumeBlocked(parentBlocked);
                         }
                     }
-                    GraphListener finishListener = null;
+                    FailOnLoadListener finishListener = null;
                     if (!Boolean.TRUE.equals(this.completed)) {
                         finishListener = new FailOnLoadListener();
                         // So we can still ensure build finishes if onLoad generates a FlowEndNode
@@ -792,6 +793,11 @@ public final class WorkflowRun extends Run<WorkflowJob, WorkflowRun>
                             }
                             setResult(finalResult);
                             fetchedExecution.removeListener(finishListener);
+                            if (listener != null) {
+                                // The execution ended during this load, and the asynchronous FlowEndNode notification
+                                // may not reach the listener just removed: finish() alone closes the build log.
+                                finishListener.scheduleFinish(finalResult);
+                            }
                             saveWithoutFailing(true);
                             completeAsynchronousExecution();
                         } else {
@@ -1162,22 +1168,31 @@ public final class WorkflowRun extends Run<WorkflowJob, WorkflowRun>
     /** Exists solely to handle cases where the build fails to load during onLoad and we need to trigger 'finish' but at a delay.
      */
     private final class FailOnLoadListener implements GraphListener {
+        private final AtomicBoolean finishScheduled = new AtomicBoolean();
+
         @Override
         public void onNewHead(FlowNode node) {
             if (node instanceof FlowEndNode) {
-                Timer.get()
-                        .schedule(
-                                () -> {
-                                    synchronized (getMetadataGuard()) {
-                                        FlowExecution currentExecution = execution;
-                                        finish(
-                                                ((FlowEndNode) node).getResult(),
-                                                currentExecution != null ? currentExecution.getCauseOfFailure() : null);
-                                    }
-                                },
-                                1,
-                                TimeUnit.SECONDS);
+                scheduleFinish(((FlowEndNode) node).getResult());
             }
+        }
+
+        void scheduleFinish(Result result) {
+            if (!finishScheduled.compareAndSet(false, true)) {
+                return;
+            }
+            Timer.get()
+                    .schedule(
+                            () -> {
+                                synchronized (getMetadataGuard()) {
+                                    FlowExecution currentExecution = execution;
+                                    finish(
+                                            result,
+                                            currentExecution != null ? currentExecution.getCauseOfFailure() : null);
+                                }
+                            },
+                            1,
+                            TimeUnit.SECONDS);
         }
     }
 
