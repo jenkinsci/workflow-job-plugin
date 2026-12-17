@@ -339,6 +339,26 @@ public final class WorkflowJob extends Job<WorkflowJob, WorkflowRun>
         save();
     }
 
+    /**
+     * Whether core has the Artifacts tab of the new build page, which the new job page leaves artifacts to.
+     * Cores without it have no other way to reach the artifacts from the new pages.
+     */
+    @Restricted(DoNotUse.class) // for main.jelly
+    public boolean isArtifactsTabAvailable() {
+        return ARTIFACTS_TAB_AVAILABLE;
+    }
+
+    private static final boolean ARTIFACTS_TAB_AVAILABLE = isClassAvailable("jenkins.run.ArtifactsTab");
+
+    private static boolean isClassAvailable(String name) {
+        try {
+            Class.forName(name, false, WorkflowJob.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+
     @Exported
     @Override
     public boolean isInQueue() {
