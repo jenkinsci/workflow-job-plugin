@@ -1,9 +1,3 @@
 span.pipeline-new-node {
     color: var(--text-color-secondary)
 }
-span.pipeline-show-hide {
-    visibility: hidden
-}
-span:hover .pipeline-show-hide {
-    visibility: visible
-}
