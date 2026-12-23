@@ -51,7 +51,7 @@
   <properties>
     <changelist>999999-SNAPSHOT</changelist>
     <!-- The latest LTS line, for the plugin BOM -->
-    <jenkins.baseline>2.580</jenkins.baseline>
+    <jenkins.baseline>2.592</jenkins.baseline>
     <!-- The first release with the Artifacts tab of the new build page -->
     <jenkins.version>2.596</jenkins.version>
     <no-test-jar>false</no-test-jar>
