@@ -31,8 +31,8 @@
     <table style="margin-top: 1em; margin-left:1em;">
         <!-- TODO display prominentActions -->
         <!-- TODO display any workspace(s) if possible -->
-        <!-- the new job page leaves artifacts to the Artifacts tab of each build, where core has one -->
-        <j:if test="${!newJobPage or !it.artifactsTabAvailable}">
+        <!-- the new job page leaves artifacts to the Artifacts tab of each build -->
+        <j:if test="${!newJobPage}">
             <t:artifactList caption="${%Last Successful Artifacts}" build="${it.lastSuccessfulBuild}" baseURL="lastSuccessfulBuild/" permission="${it.lastSuccessfulBuild.ARTIFACTS}"/>
         </j:if>
     </table>

@@ -50,8 +50,10 @@
   </scm>
   <properties>
     <changelist>999999-SNAPSHOT</changelist>
-    <jenkins.baseline>2.568</jenkins.baseline>
-    <jenkins.version>${jenkins.baseline}.1</jenkins.version>
+    <!-- The latest LTS line, for the plugin BOM -->
+    <jenkins.baseline>2.580</jenkins.baseline>
+    <!-- The first release with the Artifacts tab of the new build page -->
+    <jenkins.version>2.596</jenkins.version>
     <no-test-jar>false</no-test-jar>
     <useBeta>true</useBeta>
     <hpi.compatibleSinceVersion>2.26</hpi.compatibleSinceVersion>
@@ -65,7 +67,7 @@
       <dependency>
         <groupId>io.jenkins.tools.bom</groupId>
         <artifactId>bom-${jenkins.baseline}.x</artifactId>
-        <version>6641.vfe1b_b_3c48a_4a_</version>
+        <version>7583.vcc321db_c34c1</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>
