@@ -33,6 +33,7 @@ import edu.umd.cs.findbugs.annotations.NonNull;
 import hudson.model.Result;
 import hudson.model.TaskListener;
 import java.io.Serial;
+import java.time.Duration;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.jenkinsci.plugins.workflow.cps.CpsFlowDefinition;
@@ -62,6 +63,37 @@ final class TerminationGracePeriodTest {
 
     @RegisterExtension
     private final JenkinsSessionExtension sessions = new JenkinsSessionExtension();
+
+    @Test
+    void perProjectGracePeriods() throws Throwable {
+        sessions.then(r -> {
+            var deploy = r.jenkins.createProject(WorkflowJob.class, "deploy");
+            deploy.setDefinition(new CpsFlowDefinition("""
+                    properties([terminationGracePeriod(termSeconds: 60)])
+                    try {
+                        sleep 999
+                    } finally {
+                        sleep 5
+                        echo 'cleanup finished'
+                    }""", true));
+            var build = deploy.scheduleBuild2(0).waitForStart();
+            r.waitForMessage("Sleeping for ", build);
+            r.configRoundtrip(deploy);
+            assertThat(build.getTermGracePeriod(), is(Duration.ofSeconds(60)));
+            assertThat(build.getKillGracePeriod(), is(WorkflowRun.killGracePeriod()));
+            build.doStop();
+            r.assertBuildStatus(Result.ABORTED, r.waitForCompletion(build));
+            r.assertLogContains("cleanup finished", build);
+
+            var other = r.jenkins.createProject(WorkflowJob.class, "other");
+            other.setDefinition(new CpsFlowDefinition("properties([terminationGracePeriod(killSeconds: 0)])", true));
+            var otherBuild = r.buildAndAssertSuccess(other);
+            r.configRoundtrip(other);
+            assertThat(otherBuild.getTermGracePeriod(), is(WorkflowRun.termGracePeriod()));
+            assertThat(otherBuild.getKillGracePeriod(), is(Duration.ZERO));
+            assertThat(build.getKillGracePeriod(), is(WorkflowRun.killGracePeriod()));
+        });
+    }
 
     @Test
     void escalation() throws Throwable {
