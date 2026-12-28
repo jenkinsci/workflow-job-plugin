@@ -52,16 +52,6 @@ THE SOFTWARE.
     </j:when>
     <!-- output is completed now. -->
     <j:otherwise>
-      <j:if test="${offset!=0}">
-        <!--
-        When the log is truncated, we still need data about nodes that were
-        added to the graph before the truncation point to be present on the
-        page in order to be able to display parallel branch names correctly.
-        -->
-        <div id="flow-graph-data" style="display:none;">
-          <j:out value="${it.flowGraphDataAsHtml}"/>
-        </div>
-      </j:if>
       <pre class="console-output" id="out">
         <st:getOutput var="output" />
         <j:whitespace>${it.writeLogTo(offset,output)}</j:whitespace>
