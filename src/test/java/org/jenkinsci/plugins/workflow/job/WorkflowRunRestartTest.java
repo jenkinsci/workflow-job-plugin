@@ -43,6 +43,9 @@ import hudson.model.Run;
 import hudson.model.TaskListener;
 import hudson.model.listeners.RunListener;
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.Semaphore;
 import java.util.logging.Level;
@@ -386,6 +389,45 @@ class WorkflowRunRestartTest {
             }
             if (node instanceof FlowStartNode) {
                 wasCalledWithFlowStartNode = true;
+            }
+        }
+    }
+
+    @Issue("https://github.com/jenkinsci/workflow-job-plugin/issues/822")
+    @Test
+    void programFailingToLoadOnResume() throws Throwable {
+        Path[] programDataFile = new Path[1];
+        sessions.then(r -> {
+            WorkflowJob p = r.createProject(WorkflowJob.class, "p");
+            p.setDefinition(new CpsFlowDefinition("semaphore 'wait'", true));
+            p.setConcurrentBuild(false);
+            WorkflowRun b = p.scheduleBuild2(0).waitForStart();
+            SemaphoreStep.waitForStart("wait/1", b);
+            programDataFile[0] = b.getRootDir().toPath().resolve("program.dat");
+        });
+        // Program state that no longer deserializes, e.g. a class missing after the restart
+        Files.write(programDataFile[0], new byte[] {1, 2, 3, 4});
+        sessions.then(r -> {
+            WorkflowJob p = r.jenkins.getItemByFullName("p", WorkflowJob.class);
+            WorkflowRun b = p.getBuildByNumber(1);
+            r.waitForCompletion(b);
+            assertEquals(Result.FAILURE, b.getResult());
+            assertFalse(b.isLogUpdated(), "build log should be closed");
+            assertNull(p.getCauseOfBlockage(), "next build should not be blocked");
+        });
+    }
+
+    /** Holds back the asynchronous notification of the end of the program until the build has loaded. */
+    @TestExtension("programFailingToLoadOnResume")
+    public static class LoadsExecution implements GraphListener.Synchronous {
+        @Override
+        public void onNewHead(FlowNode node) {
+            if (node instanceof FlowEndNode) {
+                try {
+                    ((WorkflowRun) node.getExecution().getOwner().getExecutable()).getExecution();
+                } catch (IOException x) {
+                    throw new UncheckedIOException(x);
+                }
             }
         }
     }
